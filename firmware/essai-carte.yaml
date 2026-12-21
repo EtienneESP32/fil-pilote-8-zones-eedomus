@@ -1,0 +1,54 @@
+# Essai sur la vraie carte : meme programme que fil-pilote.yaml, avec scan du bus I2C
+# et journal detaille sur l'USB de l'ESP32-S3. Ne pas utiliser en service.
+#
+# Essai des six ordres, sans reseau : les 8 zones recoivent toujours le meme ordre.
+# Demarrage : Confort (tout eteint), quelle que soit la consigne enregistree.
+# Chaque appui sur BOOT (GPIO0, bouton de la Waveshare) passe a l'ordre suivant :
+#   Confort -> Arret -> Hors-gel -> Eco -> Confort -1 -> Confort -2 -> Confort ...
+# Versions precedentes : essai-carte-une-voie.yaml, essai-carte-16-voies.yaml
+
+packages:
+  base: !include fil-pilote.yaml   # Ethernet (le Wi-Fi de cette Waveshare ne voit aucun reseau)
+
+logger:
+  level: DEBUG
+  hardware_uart: USB_SERIAL_JTAG
+
+i2c:
+  scan: true
+
+esphome:
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          for (uint8_t z = 0; z < 8; z++) id(carte).regler(z, 0);  // 0 = Confort
+          ESP_LOGW("essai", ">>> DEMARRAGE : 8 zones en CONFORT (tout eteint)");
+
+binary_sensor:
+  - platform: gpio
+    name: "bouton_boot"
+    pin:
+      number: GPIO0
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+      ignore_strapping_warning: true
+    filters:
+      - delayed_on: 30ms
+      - delayed_off: 30ms
+    on_press:
+      - lambda: |-
+          static const char *const NOMS[6] = {"CONFORT", "ARRET", "HORS-GEL", "ECO",
+                                              "CONFORT -1", "CONFORT -2"};
+          const uint8_t suivant = (id(carte).ordre(0) + 1) % 6;
+          for (uint8_t z = 0; z < 8; z++) id(carte).regler(z, suivant);
+          ESP_LOGW("essai", ">>> APPUI : 8 zones en %s (ordre %u)", NOMS[suivant], suivant);
+
+# Le compte rendu de demarrage est perdu pendant que le port USB se reconnecte :
+# on le reaffiche toutes les 30 s.
+interval:
+  - interval: 30s
+    then:
+      - lambda: "App.schedule_dump_config();"

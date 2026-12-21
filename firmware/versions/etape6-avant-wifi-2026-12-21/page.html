@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fil pilote 8 zones</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--fond:#f3f4f2;--carte:#fff;--texte:#1d2420;--doux:#5c665f;--trait:#cdd3ce;
+--o0:#b3401f;--o4:#a85a12;--o5:#85650a;--o3:#2c7443;--o2:#1f67a3;--o1:#4d5560}
+@media(prefers-color-scheme:dark){:root{--fond:#151917;--carte:#1f2522;--texte:#e8ece9;--doux:#a0aba4;--trait:#3b4540}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.4 system-ui,sans-serif}
+main{max-width:60rem;margin:0 auto;padding:1rem}
+h1{font-size:1.3rem;margin:.2rem 0 1rem}
+.msg{padding:.7rem .9rem;border-radius:.4rem;margin:0 0 1rem;background:#8f1d1d;color:#fff}
+.msg[hidden]{display:none}
+.msg.info{background:#7a5200}
+.zone{display:grid;grid-template-columns:6rem 1fr;gap:.6rem;align-items:center;background:var(--carte);
+border:1px solid var(--trait);border-radius:.5rem;padding:.6rem .8rem;margin-bottom:.5rem}
+.zone h2{font-size:1rem;margin:0}
+.zone small{display:block;color:var(--doux);font-weight:400;min-height:1.2em;font-size:.8rem}
+.bts{display:grid;grid-template-columns:repeat(6,1fr);gap:.4rem}
+button{font:inherit;font-size:.92rem;min-height:2.75rem;padding:.2rem;border:1px solid var(--trait);border-radius:.4rem;
+background:transparent;color:inherit;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--texte)}
+button:focus-visible{outline:3px solid #3b82c4;outline-offset:2px}
+button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff;font-weight:600}
+button.attente{border-style:dashed;border-color:var(--texte)}
+button:disabled{cursor:not-allowed;opacity:.55}
+footer{color:var(--doux);font-size:.85rem;margin-top:1rem;display:flex;flex-wrap:wrap;gap:.3rem 1.2rem}
+footer a{color:inherit}
+@media(max-width:44rem){.zone{grid-template-columns:1fr}.zone h2{display:flex;gap:.6rem;align-items:baseline}
+.bts{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<h1>Fil pilote 8 zones</h1>
+<p class="msg" id="perdu" role="alert" hidden>Carte injoignable. L’affichage n’est plus à jour. Nouvel essai en cours…</p>
+<p class="msg" id="defaut" role="alert" hidden>Défaut MCP23017 : les ordres affichés ne sont peut-être pas appliqués.</p>
+<p class="msg" id="echec" role="alert" hidden></p>
+<p class="msg info" id="essai" hidden>Essai de sortie en cours : les ordres ne sont pas appliqués. Choisir un ordre arrête l’essai.</p>
+<div id="zones"></div>
+<footer><span id="eedomus"></span><span id="duree"></span><span id="version"></span><a href="/?technique=1">Page technique</a></footer>
+</main>
+<script>
+// [code, nom HTTP, texte], dans l'ordre d'affichage
+const ORDRES=[[0,'confort','Confort'],[4,'confort_moins_1','Confort −1'],[5,'confort_moins_2','Confort −2'],
+[3,'eco','Éco'],[2,'hors_gel','Hors-gel'],[1,'arret','Arrêt']];
+const $=i=>document.getElementById(i);
+const zones=[];            // zones[z] = {note, boutons:{code:bouton}, attendu, limite}
+for(let z=0;z<8;z++){
+  const d=document.createElement('section');d.className='zone';
+  const h=document.createElement('h2');h.id='z'+z;h.textContent='Zone '+(z+1);
+  const note=document.createElement('small');h.append(note);
+  const b=document.createElement('div');b.className='bts';b.setAttribute('role','group');b.setAttribute('aria-labelledby',h.id);
+  const zone={note,boutons:{},attendu:null,limite:0};
+  for(const [code,nom,texte] of ORDRES){
+    const x=document.createElement('button');x.type='button';x.textContent=texte;x.disabled=true;
+    x.style.setProperty('--c','var(--o'+code+')');x.setAttribute('aria-pressed','false');
+    x.onclick=()=>commander(z,code,nom);
+    zone.boutons[code]=x;b.append(x);
+  }
+  d.append(h,b);$('zones').append(d);zones.push(zone);
+}
+function attendre(z,code){
+  zones[z].attendu=code;zones[z].limite=Date.now()+4000;
+  for(const c in zones[z].boutons)zones[z].boutons[c].classList.toggle('attente',+c===code);
+}
+async function appel(url,o){
+  const a=new AbortController(),t=setTimeout(()=>a.abort(),4000);
+  try{const r=await fetch(url,{...o,signal:a.signal,cache:'no-store'});if(!r.ok)throw new Error(r.status);return await r.text()}
+  finally{clearTimeout(t)}
+}
+function echec(z){$('echec').textContent='Zone '+(z+1)+' : ordre non confirmé par la carte. Vérifiez l’état affiché puis recommencez.';$('echec').hidden=false}
+async function commander(z,code,nom){
+  $('echec').hidden=true;attendre(z,code);
+  try{await appel('/select/zone'+(z+1)+'_mode/set?option='+nom,{method:'POST'})}
+  catch(e){if(zones[z].attendu===code){attendre(z,null);echec(z)}return}
+  lire();
+}
+let enCours=false;
+async function lire(){
+  if(enCours)return;enCours=true;
+  try{
+    const e=JSON.parse(await appel('/etat'));
+    $('perdu').hidden=true;$('defaut').hidden=!e.defaut;$('essai').hidden=e.essai<0;
+    zones.forEach((zone,z)=>{
+      for(const c in zone.boutons){zone.boutons[c].disabled=false;zone.boutons[c].setAttribute('aria-pressed',String(+c===e.zones[z]))}
+      zone.note.textContent=e.impulsions>>z&1?'impulsion en cours':'';
+      if(zone.attendu===null)return;
+      if(zone.attendu===e.zones[z])attendre(z,null);
+      else if(Date.now()>zone.limite){attendre(z,null);echec(z)}
+    });
+    const s=e.duree,j=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+    $('duree').textContent='En marche depuis '+(j?j+' j ':'')+(j||h?h+' h ':'')+m+' min';
+    $('eedomus').textContent='eedomus : '+e.eedomus.replace('a jour','à jour').replace('configure','configuré').replace('refusee','refusée');
+    $('version').textContent='Version '+e.version;
+  }catch(x){
+    $('perdu').hidden=false;
+    zones.forEach(zone=>{for(const c in zone.boutons)zone.boutons[c].disabled=true});
+  }finally{enCours=false}
+}
+(async function boucle(){if(!document.hidden)await lire();setTimeout(boucle,1500)})();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)lire()});
+</script>
+</body>
+</html>

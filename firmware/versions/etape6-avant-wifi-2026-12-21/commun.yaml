@@ -1,0 +1,155 @@
+# Partie commune a la vraie carte (fil-pilote.yaml) et a la simulation (simulation/).
+# Ne pas ajouter "api:" : sans client, il redemarrerait l'ESP32 toutes les 15 min.
+
+esphome:
+  compile_process_limit: 4
+  project:
+    name: filpilote.carte-v4
+    version: "0.5.0"
+
+logger:
+  level: INFO
+
+mdns:
+  disabled: true       # l'adresse est fixe : pas besoin d'annonce
+
+web_server:
+  port: 80
+  version: 3
+  local: true          # la page fonctionne sans Internet
+  # Mot de passe prevu, desactive pendant le developpement :
+  # auth:
+  #   type: basic
+  #   username: !secret web_utilisateur
+  #   password: !secret web_mot_de_passe
+
+fil_pilote:
+  id: carte
+  address: 0x20
+
+# Page de commande : http://adresse/   Page technique ESPHome : http://adresse/?technique=1
+select:
+  # --- Consignes des zones. Commande : POST /select/zone1_mode/set?option=eco ---
+  - platform: fil_pilote
+    zone: 1
+    name: "zone1_mode"
+  - platform: fil_pilote
+    zone: 2
+    name: "zone2_mode"
+  - platform: fil_pilote
+    zone: 3
+    name: "zone3_mode"
+  - platform: fil_pilote
+    zone: 4
+    name: "zone4_mode"
+  - platform: fil_pilote
+    zone: 5
+    name: "zone5_mode"
+  - platform: fil_pilote
+    zone: 6
+    name: "zone6_mode"
+  - platform: fil_pilote
+    zone: 7
+    name: "zone7_mode"
+  - platform: fil_pilote
+    zone: 8
+    name: "zone8_mode"
+  # --- Essai du cablage : une sortie a la fois, fin apres 5 min ou des qu'un ordre arrive ---
+  - platform: template
+    name: "essai_sortie"
+    id: essai
+    update_interval: 1s
+    options:
+      - "aucune"
+      - "zone1_positive"
+      - "zone1_negative"
+      - "zone2_positive"
+      - "zone2_negative"
+      - "zone3_positive"
+      - "zone3_negative"
+      - "zone4_positive"
+      - "zone4_negative"
+      - "zone5_positive"
+      - "zone5_negative"
+      - "zone6_positive"
+      - "zone6_negative"
+      - "zone7_positive"
+      - "zone7_negative"
+      - "zone8_positive"
+      - "zone8_negative"
+    # L'etat affiche vient du composant : il suit aussi l'extinction automatique.
+    lambda: |-
+      return std::string(id(essai).option_at(id(carte).voie_active() + 1));
+    set_action:
+      - lambda: |-
+          auto i = id(essai).index_of(x);
+          id(carte).essai_sortie(i.has_value() ? (int) *i - 1 : -1);
+          id(essai).update();
+
+binary_sensor:
+  - platform: template
+    name: "defaut_mcp23017"
+    device_class: problem
+    lambda: "return id(carte).en_defaut();"
+
+debug:
+  update_interval: 30s
+
+sensor:
+  - platform: uptime
+    name: "duree_fonctionnement"
+    update_interval: 30s
+  - platform: debug
+    free:
+      name: "memoire_libre"
+  - platform: template
+    name: "corrections_mcp23017"
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: "return id(carte).nb_corrections();"
+  - platform: template
+    name: "ecritures_flash"
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: "return id(carte).nb_ecritures();"
+  - platform: template
+    name: "eedomus_envois"
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: "return id(carte).eedomus().nb_envois();"
+  - platform: template
+    name: "eedomus_echecs"
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: "return id(carte).eedomus().nb_echecs();"
+
+text_sensor:
+  - platform: ethernet_info
+    ip_address:
+      name: "adresse_ip"
+    mac_address:
+      name: "adresse_mac"
+  - platform: version
+    name: "version_esphome"
+    hide_timestamp: true
+  - platform: debug
+    reset_reason:
+      name: "cause_redemarrage"
+  - platform: template
+    name: "eedomus_etat"
+    update_interval: 2s
+    lambda: |-
+      char t[40];
+      id(carte).eedomus().etat(t, sizeof(t));
+      return std::string(t);
+  - platform: template
+    name: "sorties_hexa"
+    update_interval: 1s
+    lambda: |-
+      char t[8];
+      snprintf(t, sizeof(t), "0x%04X", id(carte).sorties());
+      return std::string(t);
+
+button:
+  - platform: restart
+    name: "redemarrer"

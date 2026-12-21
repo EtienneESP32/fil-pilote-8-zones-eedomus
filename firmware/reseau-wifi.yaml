@@ -1,0 +1,30 @@
+# Reseau par Wi-Fi, IP fixe par reseau. Pas d'Ethernet en meme temps.
+# Plusieurs reseaux possibles : l'ESP32 prend celui qu'il capte. Pour en ajouter un,
+# copier le bloc "maison" ici et dans secrets.yaml avec un autre nom.
+
+wifi:
+  networks:
+    - ssid: !secret wifi_maison_ssid
+      password: !secret wifi_maison_mdp
+      manual_ip:
+        static_ip: !secret wifi_maison_ip
+        gateway: !secret wifi_maison_passerelle
+        subnet: !secret wifi_maison_masque
+        dns1: !secret wifi_maison_passerelle
+  power_save_mode: none     # reponse plus rapide de la page et des commandes eedomus
+  reboot_timeout: 0s        # perte du Wi-Fi : on garde les consignes, pas de redemarrage
+  # Pas de point d'acces de secours : il serait ouvert sans mot de passe.
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "adresse_ip"
+    mac_address:
+      name: "adresse_mac"
+    ssid:
+      name: "wifi_reseau"
+
+sensor:
+  - platform: wifi_signal
+    name: "wifi_signal"
+    update_interval: 30s

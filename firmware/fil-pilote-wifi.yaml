@@ -1,0 +1,6 @@
+# Fil pilote 8 zones, carte v4 - version Wi-Fi (mise au point).
+# Version Ethernet : fil-pilote.yaml. Le reste est dans carte.yaml et commun.yaml.
+
+packages:
+  carte: !include carte.yaml
+  reseau: !include reseau-wifi.yaml

@@ -1,0 +1,50 @@
+# Fil pilote 8 zones, carte v4 - Waveshare ESP32-S3-ETH-M
+# Etape 4 : six ordres par zone, cycles Confort -1/-2, memorisation, page de commande.
+# Les valeurs privees sont dans secrets.yaml (modele : secrets.example.yaml).
+
+esphome:
+  name: fil-pilote
+  friendly_name: Fil pilote 8 zones
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+packages:
+  commun: !include commun.yaml
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+# --- Reseau : Ethernet seul, IP fixe, pas de Wi-Fi ---
+ethernet:
+  type: W5500
+  clk_pin: GPIO13
+  mosi_pin: GPIO11
+  miso_pin: GPIO12
+  cs_pin: GPIO14
+  interrupt_pin: GPIO10
+  reset_pin: GPIO9
+  manual_ip:
+    static_ip: !secret ip_fixe
+    gateway: !secret ip_passerelle
+    subnet: !secret ip_masque
+    dns1: !secret ip_passerelle
+
+# --- MCP23017 : rappels de 4,7 kOhm sur la carte ---
+i2c:
+  sda: GPIO1
+  scl: GPIO2
+  frequency: 100kHz
+  scan: false
+
+# --- Mise a jour par Ethernet ---
+ota:
+  - platform: esphome
+    # Cle prevue, desactivee pendant le developpement :
+    # encryption:
+    #   key: !secret ota_cle

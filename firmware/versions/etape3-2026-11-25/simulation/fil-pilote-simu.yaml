@@ -1,0 +1,65 @@
+# SIMULATION SUR PC (QEMU). Ne pas flasher sur la vraie carte.
+# Ethernet virtuel et MCP23017 virtuel, meme logique que la vraie carte.
+
+esphome:
+  name: fil-pilote-simu
+  friendly_name: Fil pilote SIMULATION
+
+# ESP32 classique : l Ethernet virtuel d ESPHome ne compile pas pour l ESP32-S3 (2026.11.0).
+esp32:
+  variant: esp32
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+packages:
+  commun: !include ../commun.yaml
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+  - source:
+      type: local
+      path: components
+
+ethernet:
+  type: OPENETH
+
+logger:
+  hardware_uart: UART0
+
+# Seulement pour satisfaire ESPHome : ce bus n'est pas utilise par fil_pilote.
+i2c:
+  id: bus_inutilise
+  sda: GPIO21
+  scl: GPIO22
+  scan: false
+
+mcp_simule:
+  id: mcp_virtuel
+
+fil_pilote:
+  i2c_id: mcp_virtuel
+
+# Ce que voit la puce virtuelle, et pannes a la demande.
+text_sensor:
+  - platform: template
+    name: "simu_broches"
+    update_interval: 1s
+    lambda: "return id(mcp_virtuel).broches();"
+
+switch:
+  - platform: template
+    name: "simu_panne_i2c"
+    optimistic: true
+    turn_on_action:
+      - lambda: "id(mcp_virtuel).panne(true);"
+    turn_off_action:
+      - lambda: "id(mcp_virtuel).panne(false);"
+
+button:
+  - platform: template
+    name: "simu_reset_mcp"
+    on_press:
+      - lambda: "id(mcp_virtuel).remise_a_zero();"

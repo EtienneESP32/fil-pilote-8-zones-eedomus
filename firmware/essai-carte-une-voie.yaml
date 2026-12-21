@@ -1,0 +1,49 @@
+# Essai sur la vraie carte, par USB : meme programme que fil-pilote.yaml,
+# avec scan du bus I2C et journal detaille sur l'USB de l'ESP32-S3.
+# A flasher par USB pour le premier demarrage. Ne pas utiliser en service.
+
+packages:
+  base: !include fil-pilote.yaml
+
+logger:
+  level: DEBUG
+  hardware_uart: USB_SERIAL_JTAG
+
+i2c:
+  scan: true
+
+# Essai des 16 sorties sans reseau : chaque appui sur BOOT (GPIO0, bouton de la
+# Waveshare) allume la voie suivante, une seule a la fois. Apres la 16e : tout eteint.
+binary_sensor:
+  - platform: gpio
+    name: "bouton_boot"
+    pin:
+      number: GPIO0
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+      ignore_strapping_warning: true
+    filters:
+      - delayed_on: 30ms
+      - delayed_off: 30ms
+    on_press:
+      - lambda: |-
+          int v = id(carte).voie_active() + 1;
+          if (v > 15) v = -1;
+          id(carte).essai_sortie(v);
+          if (v < 0) {
+            ESP_LOGW("essai", ">>> APPUI : toutes les voies ETEINTES");
+          } else {
+            int zone = v / 2 + 1;
+            bool pos = (v % 2) == 0;
+            ESP_LOGW("essai", ">>> APPUI %d : zone %d %s ALLUMEE, mesurer RL%d%d", v + 1, zone,
+                     pos ? "positive" : "negative", zone, pos ? 1 : 2);
+          }
+
+# Le compte rendu de demarrage est perdu pendant que le port USB se reconnecte :
+# on le reaffiche toutes les 30 s.
+interval:
+  - interval: 30s
+    then:
+      - lambda: "App.schedule_dump_config();"

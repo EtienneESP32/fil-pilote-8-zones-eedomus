@@ -1,0 +1,88 @@
+# Fil pilote 8 zones, carte v4 - Waveshare ESP32-S3-ETH-M
+# Tout ce qui ne depend pas du reseau. Ne se compile pas seul : passer par
+#   fil-pilote.yaml       (Ethernet, carte en service)
+#   fil-pilote-wifi.yaml  (Wi-Fi, mise au point)
+# Les valeurs privees sont dans secrets.yaml (modele : secrets.example.yaml).
+
+esphome:
+  name: fil-pilote
+  friendly_name: Fil pilote 8 zones
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+packages:
+  commun: !include commun.yaml
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+# --- MCP23017 : rappels de 4,7 kOhm sur la carte ---
+i2c:
+  sda: GPIO1
+  scl: GPIO2
+  frequency: 100kHz
+  scan: false
+
+# --- eedomus : retour d'etat vers la box (API locale). Voir docs/17_Configuration-eedomus.md ---
+fil_pilote:
+  eedomus:
+    adresse: !secret eedomus_adresse
+    api_user: !secret eedomus_api_user
+    api_secret: !secret eedomus_api_secret
+    periph_zones:
+      - !secret eedomus_periph_zone1
+      - !secret eedomus_periph_zone2
+      - !secret eedomus_periph_zone3
+      - !secret eedomus_periph_zone4
+      - !secret eedomus_periph_zone5
+      - !secret eedomus_periph_zone6
+      - !secret eedomus_periph_zone7
+      - !secret eedomus_periph_zone8
+
+# --- LED RGB WS2812 de la Waveshare : un eclair a chaque consigne recue, couleur de l'ordre ---
+# GPIO21 d'apres le brief (a confirmer a l'oeil : le schema Waveshare prevoit aussi GPIO4).
+light:
+  - platform: esp32_rmt_led_strip
+    id: led_rgb
+    name: "led_rgb"
+    pin: GPIO21
+    num_leds: 1
+    chipset: WS2812
+    rgb_order: GRB
+    default_transition_length: 0s
+    restore_mode: ALWAYS_OFF
+
+script:
+  - id: consigne_recue
+    mode: restart          # une nouvelle consigne relance l'eclair
+    parameters:
+      ordre: int
+    then:
+      - if:
+          # Pas au demarrage : les 8 zones publient leur etat avant que la LED soit prete.
+          condition:
+            lambda: "return millis() > 5000;"
+          then:
+            - light.turn_on:
+                id: led_rgb
+                brightness: 60%
+                # Teintes pures, bien distinctes sur la LED :
+                # 0 Confort rouge, 1 Arret blanc, 2 Hors-gel bleu, 3 Eco vert, 4 Confort -1 jaune, 5 Confort -2 magenta
+                red: !lambda "static const float r[6] = {1.0, 1.0, 0.0, 0.0, 1.0, 1.0}; return r[ordre < 6 ? ordre : 0];"
+                green: !lambda "static const float g[6] = {0.0, 1.0, 0.0, 1.0, 0.8, 0.0}; return g[ordre < 6 ? ordre : 0];"
+                blue: !lambda "static const float b[6] = {0.0, 1.0, 1.0, 0.0, 0.0, 1.0}; return b[ordre < 6 ? ordre : 0];"
+            - delay: 400ms
+            - light.turn_off: led_rgb
+
+# --- Mise a jour par le reseau ---
+ota:
+  - platform: esphome
+    # Cle prevue, desactivee pendant le developpement :
+    # encryption:
+    #   key: !secret ota_cle
