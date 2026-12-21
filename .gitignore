@@ -34,3 +34,6 @@ fp-info-cache
 # EasyEDA local cache/export files
 *.tmp
 *.log
+
+# Factures (adresse, telephone) : jamais dans le depot public
+docs/factures/
