@@ -17,7 +17,7 @@ Carte pour rail DIN qui commande huit zones de chauffage électrique par fil pil
 | Schéma et PCB | Terminés, DRC et ERC à 0 |
 | Gerbers | Dans [`hardware/kicad_v4/fabrication`](hardware/kicad_v4/fabrication) |
 | Fabrication et montage | Fait : carte montée, 16 optos en place |
-| Sorties sous 230 V | Arrêt, Hors-gel et Éco mesurés corrects sur les 8 zones. Confort, Confort -1 et Confort -2 pas encore mesurés |
+| Sorties sous 230 V | Les 6 ordres mesurés corrects (Confort, Confort -1, Confort -2, Éco, Hors-gel, Arrêt) |
 | Distance entre lames des supports d'optos | À mesurer |
 | Firmware | Version 1.1.0 en service, dans [`firmware/`](firmware) |
 | eedomus | 8 zones essayées dans les deux sens ([guide](docs/17_Configuration-eedomus.md)) |
