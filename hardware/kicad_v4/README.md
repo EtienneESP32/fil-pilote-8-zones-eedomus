@@ -10,7 +10,7 @@ Carte KiCad 10 qui commande huit radiateurs par fil pilote depuis un ESP32-S3 en
 - Contrôleur Waveshare ESP32-S3-ETH-M (sans PoE), enfiché sur deux barrettes.
 - Par zone : deux optotriacs MOC3063M et deux diodes 1N4007, un pour chaque alternance.
 - Alimentation isolée Mean Well IRM-05-5, fusible 250 mA T à l'entrée.
-- Composants traversants uniquement. Circuits intégrés, optos et ESP32 sur supports.
+- Composants traversants uniquement. Circuits intégrés et ESP32 sur supports. Optos à souder directement : leurs supports traversent la barrière d'isolement 230 V et sont déconseillés (la carte de l'auteur en a).
 
 ## Schéma
 
@@ -48,7 +48,7 @@ Dans le coffret (modèle simplifié, en partie relevé à l'échelle) :
 | Pastilles comparées aux fiches techniques | 309 sur 309 conformes |
 | Gerbers relus sans KiCad | 6,02 mm minimum, 313 trous métallisés sur 313 |
 
-Pas encore vérifié : distance entre les lames des supports d'optos (leur fiche annonce 1000 V RMS), essai des vraies pièces sur l'impression 1:1, position des fenêtres du coffret.
+Pas encore vérifié : distance entre les lames des supports d'optos (leur fiche annonce 1000 V RMS ; supports déconseillés, voir plus haut), essai des vraies pièces sur l'impression 1:1, position des fenêtres du coffret.
 
 ## Fichiers
 
