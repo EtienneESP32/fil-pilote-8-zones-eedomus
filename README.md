@@ -1,28 +1,62 @@
-# Contrôleur fil pilote 8 zones — eedomus / ESP32-S3
+# Contrôleur fil pilote 8 zones — ESP32-S3 / ESPHome / eedomus / Home Assistant
 
-Carte pour rail DIN qui commande huit zones de chauffage par fil pilote. Contrôleur Waveshare ESP32-S3-ETH-M en Ethernet, sans PoE. Firmware ESPHome et liaison eedomus prévus.
+Carte pour rail DIN qui commande huit zones de chauffage électrique par fil pilote (6 ordres : Confort, Confort -1, Confort -2, Éco, Hors-gel, Arrêt). Contrôleur Waveshare ESP32-S3-ETH-M en Ethernet, sans PoE. Firmware ESPHome, page de commande intégrée, liaison eedomus et API native ESPHome pour Home Assistant.
+
+*8-zone French "fil pilote" (pilot wire) controller for electric heaters, DIN rail, ESP32-S3 with Ethernet, ESPHome firmware. Works with eedomus and Home Assistant (native ESPHome API), and with any home automation system able to send HTTP requests (Jeedom, Domoticz, openHAB, Node-RED…).*
 
 ![Carte v4](hardware/kicad_v4/etape4_vue3D.png)
 
-> **Danger : 230 V.** La carte n'a encore été ni fabriquée ni essayée. Aucune conformité n'est établie. Elle doit être relue par une personne qualifiée avant tout raccordement au secteur.
+> **Danger : 230 V.** Carte fabriquée en quelques exemplaires et en essai chez l'auteur. Aucune conformité n'est établie. Elle doit être relue par une personne qualifiée avant tout raccordement au secteur.
 
 ## La carte v4
 
 **[Schéma, vues, contrôles et fichiers de la carte v4](hardware/kicad_v4/README.md)**
 
-| Étape | État au 24/11/2026 |
+| Étape | État au 26/12/2026 |
 |---|---|
 | Schéma et PCB | Terminés, DRC et ERC à 0 |
-| Gerbers | Prêts, dans [`hardware/kicad_v4/fabrication`](hardware/kicad_v4/fabrication) |
-| Essai des pièces sur l'impression 1:1 | À faire |
+| Gerbers | Dans [`hardware/kicad_v4/fabrication`](hardware/kicad_v4/fabrication) |
+| Fabrication et montage | Fait : carte montée, 16 optos en place |
+| Sorties sous 230 V | Arrêt, Hors-gel et Éco mesurés corrects sur les 8 zones. Confort, Confort -1 et Confort -2 pas encore mesurés |
 | Distance entre lames des supports d'optos | À mesurer |
-| Fabrication et essais | À faire |
-| Firmware | Pas encore dans le dépôt |
+| Firmware | Version 1.1.0 en service, dans [`firmware/`](firmware) |
+| eedomus | 8 zones essayées dans les deux sens ([guide](docs/17_Configuration-eedomus.md)) |
 
 Une seule phase pilote alimente les huit sorties, choix propre à l'installation visée. À vérifier pour toute autre installation, en particulier en triphasé.
 
+## Compatibilité domotique
+
+La carte se commande de trois façons, utilisables en même temps. Le dernier ordre reçu l'emporte.
+
+| Système | Moyen | État |
+|---|---|---|
+| **eedomus** | HTTP - Actionneur, retour d'état poussé par la carte | Essayé sur une vraie box, 8 zones ([guide](docs/17_Configuration-eedomus.md)) |
+| **Home Assistant** | API native ESPHome, chiffrée : détection de la carte, 8 listes de choix, état instantané | API essayée avec `aioesphomeapi` (la bibliothèque de Home Assistant). Pas encore essayée dans Home Assistant lui-même |
+| **Jeedom**, **Domoticz**, **openHAB**, **Node-RED**, **ioBroker**, **Homey**, **Fibaro HC3**, **Loxone** | Requêtes HTTP (ci-dessous) | Possible, non essayé |
+| Navigateur | Page de commande de la carte : 8 zones × 6 ordres | Essayé |
+
+Par Home Assistant, la carte est aussi accessible depuis Google Home, Alexa, Apple Maison (HomeKit) ou Matter, à travers les intégrations de Home Assistant.
+
+### Commande en HTTP
+
+Ordres possibles : `confort`, `confort_moins_1`, `confort_moins_2`, `eco`, `hors_gel`, `arret`.
+
+```sh
+# Mettre la zone 3 en Éco (l'ordre va dans le corps de la requête : un POST vide est refusé, erreur 411)
+curl -X POST -d "option=eco" http://ADRESSE_DE_LA_CARTE/select/zone3_mode/set
+
+# Lire l'ordre de la zone 3 (réponse JSON : {"id":"select/zone3_mode","value":"eco",...})
+curl http://ADRESSE_DE_LA_CARTE/select/zone3_mode
+```
+
+Les changements sont aussi diffusés en continu sur `http://ADRESSE_DE_LA_CARTE/events` (Server-Sent Events). Hors eedomus, la carte ne prévient pas les autres systèmes d'un changement : ils doivent relire l'état, ou écouter `/events`.
+
+La page et l'API HTTP n'ont pas encore de mot de passe : réserver la carte à un réseau domotique fermé.
+
 ## Documents à jour
 
+- [Configuration eedomus](docs/17_Configuration-eedomus.md)
+- [Brief du firmware](docs/16_Brief-firmware.md)
 - [Empreintes et brochages](docs/13_Empreintes-etape1.md)
 - [Routage et distances](docs/14_Routage-etape4.md)
 - [Contrôle final](docs/15_Controle-etape5.md)

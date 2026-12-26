@@ -1,11 +1,11 @@
 # Partie commune a la vraie carte (carte.yaml) et a la simulation (simulation/).
-# Ne pas ajouter "api:" : sans client, il redemarrerait l'ESP32 toutes les 15 min.
+# "api:" (Home Assistant) est dans carte.yaml, avec reboot_timeout: 0s : la simulation n'en a pas besoin.
 
 esphome:
   compile_process_limit: 4
   project:
     name: filpilote.carte-v4
-    version: "1.0.0"
+    version: "1.1.0"
 
 logger:
   level: INFO
@@ -75,6 +75,7 @@ select:
   - platform: template
     name: "essai_sortie"
     id: essai
+    entity_category: config   # Home Assistant la range a part, hors des tableaux de bord
     update_interval: 1s
     options:
       - "aucune"

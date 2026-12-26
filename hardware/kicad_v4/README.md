@@ -2,7 +2,7 @@
 
 Carte KiCad 10 qui commande huit radiateurs par fil pilote depuis un ESP32-S3 en Ethernet.
 
-> **Danger : 230 V.** Cette carte n'a encore été ni fabriquée ni essayée. Elle doit être relue par une personne qualifiée avant tout raccordement au secteur. L'ancienne carte, dans [`hardware/kicad`](../kicad), ne doit pas être fabriquée.
+> **Danger : 230 V.** Carte fabriquée en quelques exemplaires et en essai chez l'auteur ; aucune conformité n'est établie. Elle doit être relue par une personne qualifiée avant tout raccordement au secteur. L'ancienne carte, dans [`hardware/kicad`](../kicad), ne doit pas être fabriquée.
 
 ## Caractéristiques
 

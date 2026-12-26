@@ -80,6 +80,13 @@ script:
             - delay: 400ms
             - light.turn_off: led_rgb
 
+# --- API native ESPHome : Home Assistant (detection automatique, etat instantane) ---
+# reboot_timeout 0s : sans Home Assistant connecte, la carte ne redemarre pas (defaut ESPHome : 15 min).
+api:
+  reboot_timeout: 0s
+  encryption:
+    key: !secret api_cle
+
 # --- Mise a jour par le reseau ---
 ota:
   - platform: esphome
